@@ -22,6 +22,10 @@ export const SERVER_NAME = 'Server 1';
 
 export const byId = (screen: Screen, id: string | RegExp) => screen.getByTestId(id, {visible: true});
 
+// Android shows alert buttons in capitals.
+export const alertButton = (screen: Screen, name: string) =>
+    screen.getByRole('button', new RegExp(`^${name}$`, 'i'), {visible: true});
+
 // iOS drops a tap while a screen, alert or sheet is still moving, though the target is already visible.
 export async function tapUntil(target: Locator, outcome: () => Promise<boolean>): Promise<void> {
     await expect(async () => {
@@ -67,9 +71,18 @@ export async function start({app, device}: {app: App; device: Device}): Promise<
     await app.open();
 }
 
-export async function connectToServer(screen: Screen): Promise<void> {
+// On Android the keyboard moves the form and covers the button under it.
+async function hideAndroidKeyboard(device: Device): Promise<void> {
+    if (device.unstable_raw.platform === 'android') {
+        await device.dismissKeyboard();
+    }
+}
+
+export async function connectToServer({device, screen}: {device: Device; screen: Screen}): Promise<void> {
     await byId(screen, 'server_form.server_url.input').fill(SERVER_URL, {timeout: 30_000});
+    await hideAndroidKeyboard(device);
     await byId(screen, 'server_form.server_display_name.input').fill(SERVER_NAME);
+    await hideAndroidKeyboard(device);
     await byId(screen, 'server_form.connect.button').tap();
     await expect(byId(screen, 'login_form.username.input')).toBeVisible({timeout: 30_000});
     await dismissNotificationsAlert(screen);
@@ -77,7 +90,7 @@ export async function connectToServer(screen: Screen): Promise<void> {
 
 // The app raises this 1 second after the login form, but only once iOS has given it a push token.
 async function dismissNotificationsAlert(screen: Screen): Promise<void> {
-    const okay = screen.getByRole('button', /^okay$/i, {visible: true});
+    const okay = alertButton(screen, 'Okay');
     try {
         await okay.waitFor({timeout: 2_000});
     } catch {
@@ -86,10 +99,11 @@ async function dismissNotificationsAlert(screen: Screen): Promise<void> {
     await tapUntil(okay, () => okay.isHidden());
 }
 
-export async function login(screen: Screen, user: User): Promise<void> {
+export async function login({device, screen}: {device: Device; screen: Screen}, user: User): Promise<void> {
     await byId(screen, 'login_form.username.input').fill(user.email);
     await byId(screen, 'login_form.password.input').fill(user.password);
     await byId(screen, 'login_options.description.enter_credentials').tap();
+    await hideAndroidKeyboard(device);
     await byId(screen, 'login_form.signin.button').tap();
     await expectChannelList(screen, 30_000);
 }
@@ -97,8 +111,8 @@ export async function login(screen: Screen, user: User): Promise<void> {
 export async function startLoggedIn({app, device, screen}: Fixtures) {
     const init = await apiInit();
     await start({app, device});
-    await connectToServer(screen);
-    await login(screen, init.user);
+    await connectToServer({device, screen});
+    await login({device, screen}, init.user);
     return init;
 }
 
@@ -111,7 +125,7 @@ export async function logout(screen: Screen): Promise<void> {
     await byId(screen, 'tab_bar.home.tab').tap();
     await byId(screen, 'tab_bar.account.tab').tap();
     await byId(screen, 'account.logout.option').tap();
-    await screen.getByRole('button', 'Log out', {visible: true, exact: true}).last().tap();
+    await alertButton(screen, 'Log out').last().tap();
     await expect(byId(screen, 'account.screen')).toBeHidden();
 }
 
@@ -126,9 +140,10 @@ export async function goHome(screen: Screen): Promise<void> {
     await expectChannelList(screen);
 }
 
-// A new user sees this once, on the first channel they open.
+// A new user sees this once, on the first channel they open. On Android it hides the channel until it closes.
 export async function dismissScheduledPostTooltip(screen: Screen): Promise<void> {
     await byId(screen, 'scheduled_post.tooltip.close.button').tap();
+    await expect(byId(screen, 'channel.screen')).toBeVisible();
 }
 
 export async function expectChannel(screen: Screen, displayName: string): Promise<void> {
@@ -138,7 +153,6 @@ export async function expectChannel(screen: Screen, displayName: string): Promis
 
 export async function openChannel(screen: Screen, name: string): Promise<void> {
     await byId(screen, `channel_list.category.channels.channel_item.${name}.display_name`).tap();
-    await expect(byId(screen, 'channel.screen')).toBeVisible();
 }
 
 export async function leaveChannelScreen(screen: Screen): Promise<void> {
@@ -148,6 +162,13 @@ export async function leaveChannelScreen(screen: Screen): Promise<void> {
 
 export const post = (screen: Screen, list: string, postId: string) =>
     byId(screen, `${list}.post_list.post.${postId}`);
+
+// iOS can put a post's text on the post itself, Android puts it on an element inside.
+export async function expectPostText(screen: Screen, list: string, postId: string, text: string): Promise<void> {
+    const item = post(screen, list, postId);
+    const inside = item.getByText(new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).first();
+    await expect.poll(async () => await inside.isVisible() || (await item.textContent())?.includes(text)).toBe(true);
+}
 
 // Posts through the app and returns the post the server stored.
 export async function postMessage(screen: Screen, channelId: string, message: string, where: 'channel' | 'thread' = 'channel') {

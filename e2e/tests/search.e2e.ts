@@ -4,7 +4,7 @@
 import {test} from '@e2e-dev/mobile';
 import {expect} from 'e2e';
 
-import {byId, dismissScheduledPostTooltip, goHome, leaveChannelScreen, logout, openChannel, post, postMessage, startLoggedIn} from './support/app.ts';
+import {byId, dismissScheduledPostTooltip, expectPostText, goHome, leaveChannelScreen, logout, openChannel, postMessage, startLoggedIn} from './support/app.ts';
 
 test('MM-T4911_1 - should be able to display a recent mention on recent mentions screen', async ({app, device, screen}) => {
     const {channel, user} = await startLoggedIn({app, device, screen});
@@ -16,7 +16,7 @@ test('MM-T4911_1 - should be able to display a recent mention on recent mentions
 
     await byId(screen, 'tab_bar.mentions.tab').tap();
     await expect(byId(screen, 'recent_mentions.screen')).toBeVisible();
-    await expect(post(screen, 'recent_mentions', id)).toContainText(`@${user.username}`);
+    await expectPostText(screen, 'recent_mentions', id, `@${user.username}`);
     await goHome(screen);
 
     await logout(screen);

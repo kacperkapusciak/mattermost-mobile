@@ -5,7 +5,7 @@ import {test} from '@e2e-dev/mobile';
 import {expect} from 'e2e';
 
 import {randomId, waitForPostInSearch} from './support/api.ts';
-import {byId, dismissScheduledPostTooltip, goHome, leaveChannelScreen, logout, openChannel, post, postMessage, startLoggedIn} from './support/app.ts';
+import {byId, dismissScheduledPostTooltip, expectPostText, goHome, leaveChannelScreen, logout, openChannel, postMessage, startLoggedIn} from './support/app.ts';
 
 test('MM-T4911_4 - should be able to search for a message and display on search results screen', async ({app, device, screen}) => {
     const {channel} = await startLoggedIn({app, device, screen});
@@ -23,7 +23,7 @@ test('MM-T4911_4 - should be able to search for a message and display on search 
     const search = byId(screen, 'navigation.header.search_bar.search.input');
     await search.pressSequentially(searchTerm);
     await search.press('Enter');
-    await expect(post(screen, 'search_results', id)).toContainText(message);
+    await expectPostText(screen, 'search_results', id, message);
 
     // Clear the search and remove it from the recent ones
     await byId(screen, 'navigation.header.search_bar.search.clear.button').tap();

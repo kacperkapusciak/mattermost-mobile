@@ -5,7 +5,7 @@ import {test} from '@e2e-dev/mobile';
 import {expect} from 'e2e';
 
 import {randomId} from './support/api.ts';
-import {byId, dismissScheduledPostTooltip, expectChannelList, goBack, leaveChannelScreen, logout, openChannel, openPostOptions, openThread, openThreadOptions, post, postMessage, startLoggedIn, tapUntil} from './support/app.ts';
+import {byId, dismissScheduledPostTooltip, expectChannelList, expectPostText, goBack, leaveChannelScreen, logout, openChannel, openPostOptions, openThread, openThreadOptions, postMessage, startLoggedIn, tapUntil} from './support/app.ts';
 
 test('MM-T4811_2 - should be able to save/unsave a thread and open a thread in channel', async ({app, device, screen}) => {
     const {channel} = await startLoggedIn({app, device, screen});
@@ -42,7 +42,7 @@ test('MM-T4811_2 - should be able to save/unsave a thread and open a thread in c
     await byId(screen, 'thread_options.open_in_channel.option').tap();
     await tapUntil(byId(screen, 'permalink.jump_to_recent_messages.button'), () => byId(screen, 'channel.screen').isVisible());
     await expect(byId(screen, 'channel.screen')).toBeVisible();
-    await expect(post(screen, 'channel', id)).toContainText(message);
+    await expectPostText(screen, 'channel', id, message);
     await goBack(screen, 'channel.screen');
     await goBack(screen, 'global_threads.screen');
     await expectChannelList(screen);
