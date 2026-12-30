@@ -1,0 +1,51 @@
+# Two throwaway Mattermost servers for the smoke tests: site 1 on :8065, site 2 on :8066.
+name: mattermost-mobile-e2e
+
+x-server: &server
+  image: mattermost/mattermost-enterprise-edition:${MM_SERVER_TAG:-latest}
+  platform: linux/amd64
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+x-server-env: &server-env
+  MM_SQLSETTINGS_DRIVERNAME: postgres
+  MM_SERVICESETTINGS_ALLOWCORSFROM: "*"
+  MM_SERVICESETTINGS_COLLAPSEDTHREADS: always_on
+  MM_SERVICESETTINGS_THREADAUTOFOLLOW: "true"
+  MM_TEAMSETTINGS_ENABLEOPENSERVER: "true"
+  MM_TEAMSETTINGS_MAXUSERSPERTEAM: "2000"
+  MM_RATELIMITSETTINGS_ENABLE: "false"
+  MM_LOGSETTINGS_ENABLEDIAGNOSTICS: "false"
+  MM_ANNOUNCEMENTSETTINGS_ADMINNOTICESENABLED: "false"
+  MM_ANNOUNCEMENTSETTINGS_USERNOTICESENABLED: "false"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: mmuser
+      POSTGRES_PASSWORD: mostest
+      POSTGRES_DB: site1
+    volumes:
+      - ./docker/create-site2.sql:/docker-entrypoint-initdb.d/create-site2.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mmuser -d site2"]
+      interval: 2s
+      retries: 30
+
+  site1:
+    <<: *server
+    ports: ["8065:8065"]
+    environment:
+      <<: *server-env
+      MM_SQLSETTINGS_DATASOURCE: postgres://mmuser:mostest@postgres:5432/site1?sslmode=disable
+      MM_SERVICESETTINGS_SITEURL: http://localhost:8065
+
+  site2:
+    <<: *server
+    ports: ["8066:8065"]
+    environment:
+      <<: *server-env
+      MM_SQLSETTINGS_DATASOURCE: postgres://mmuser:mostest@postgres:5432/site2?sslmode=disable
+      MM_SERVICESETTINGS_SITEURL: http://localhost:8066
